@@ -181,6 +181,7 @@ fn handle_document_change(
     prompt_if_modified: bool,
 ) {
     let scrolloff = editor.config().scrolloff;
+    let discard_modified = editor.config().auto_reload.discard_modified;
     let target_view_id = editor.get_synced_view_id(doc_id);
     let trust_full = doc_trust_full(editor, doc_id);
 
@@ -199,7 +200,7 @@ fn handle_document_change(
         return;
     }
 
-    if doc.is_modified() {
+    if doc.is_modified() && !discard_modified {
         // Surface a conflict (prompt / warning) once per distinct on-disk mtime;
         // the buffer is modified so we can't reload, and the poll / focus checks
         // would otherwise re-fire it on every tick.

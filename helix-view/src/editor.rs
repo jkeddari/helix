@@ -532,6 +532,8 @@ pub enum KittyKeyboardProtocolConfig {
 pub struct AutoReloadConfig {
     pub enable: bool,
     pub prompt_if_modified: bool,
+    /// Reload external changes even when that discards unsaved edits in the buffer.
+    pub discard_modified: bool,
     /// Poll for changes to files outside the watched workspace
     pub poll: AutoReloadPoll,
 }
@@ -541,6 +543,7 @@ impl Default for AutoReloadConfig {
         AutoReloadConfig {
             enable: true,
             prompt_if_modified: true,
+            discard_modified: false,
             poll: AutoReloadPoll::default(),
         }
     }
