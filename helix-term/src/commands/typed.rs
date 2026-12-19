@@ -429,7 +429,11 @@ fn write_impl(
                         doc.version(),
                         view_id,
                         fmt,
-                        Some((path.clone(), force)),
+                        Some(FormatWriteOptions {
+                            path: path.clone(),
+                            force,
+                            save_if_stale: true,
+                        }),
                     );
                     Job::with_callback(call).wait_before_exiting()
                 });
@@ -849,6 +853,8 @@ pub struct WriteAllOptions {
     pub write_scratch: bool,
     pub auto_format: bool,
     pub code_actions: bool,
+    /// Preserve manual writes when the buffer changes while formatting.
+    pub save_if_format_stale: bool,
 }
 
 pub fn write_all_impl(
@@ -901,6 +907,7 @@ pub fn write_all_impl(
 
         let auto_format = config.auto_format && options.auto_format;
         let force = options.force;
+        let save_if_format_stale = options.save_if_format_stale;
 
         let run_code_actions = options.code_actions
             && doc!(cx.editor, &doc_id)
@@ -922,7 +929,11 @@ pub fn write_all_impl(
                             doc.version(),
                             target_view,
                             fmt,
-                            Some((None, force)),
+                            Some(FormatWriteOptions {
+                                path: None,
+                                force,
+                                save_if_stale: save_if_format_stale,
+                            }),
                         );
                         Job::with_callback(call).wait_before_exiting()
                     });
@@ -968,6 +979,7 @@ fn write_all(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> an
             write_scratch: true,
             auto_format: !args.has_flag(WRITE_NO_FORMAT_FLAG.name),
             code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
+            save_if_format_stale: true,
         },
     )
 }
@@ -988,6 +1000,7 @@ fn force_write_all(
             write_scratch: true,
             auto_format: !args.has_flag(WRITE_NO_FORMAT_FLAG.name),
             code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
+            save_if_format_stale: true,
         },
     )
 }
@@ -1007,6 +1020,7 @@ fn write_all_quit(
             write_scratch: true,
             auto_format: !args.has_flag(WRITE_NO_FORMAT_FLAG.name),
             code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
+            save_if_format_stale: true,
         },
     )?;
     quit_all_impl(cx, false)
@@ -1027,6 +1041,7 @@ fn force_write_all_quit(
             write_scratch: true,
             auto_format: !args.has_flag(WRITE_NO_FORMAT_FLAG.name),
             code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
+            save_if_format_stale: true,
         },
     );
     quit_all_impl(cx, true)

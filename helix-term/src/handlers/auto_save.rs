@@ -67,31 +67,33 @@ impl helix_event::AsyncHook for AutoSaveHandler {
 
     fn finish_debounce(&mut self) {
         let save_pending = self.save_pending.clone();
-        job::dispatch_blocking(move |editor, _| {
+        job::dispatch_blocking_with_jobs(move |editor, jobs| {
             if editor.mode() == Mode::Insert {
                 // Avoid saving while in insert mode since this mixes up
                 // the modification indicator and prevents future saves.
                 save_pending.store(true, atomic::Ordering::Relaxed);
             } else {
-                request_auto_save(editor);
+                request_auto_save(editor, jobs);
                 save_pending.store(false, atomic::Ordering::Relaxed);
             }
         })
     }
 }
 
-fn request_auto_save(editor: &mut Editor) {
+pub(crate) fn request_auto_save(editor: &mut Editor, jobs: &mut Jobs) {
+    let auto_format = editor.config().auto_save.auto_format;
     let context = &mut compositor::Context {
         editor,
         scroll: Some(0),
-        jobs: &mut Jobs::new(),
+        jobs,
     };
 
     let options = commands::WriteAllOptions {
         force: false,
         write_scratch: false,
-        auto_format: false,
+        auto_format,
         code_actions: false,
+        save_if_format_stale: false,
     };
 
     if let Err(e) = commands::typed::write_all_impl(context, options) {

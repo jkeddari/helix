@@ -3764,6 +3764,12 @@ fn insert_with_indent(cx: &mut Context, cursor_fallback: IndentFallbackPos) {
     doc.apply(&transaction, view.id);
 }
 
+struct FormatWriteOptions {
+    path: Option<PathBuf>,
+    force: bool,
+    save_if_stale: bool,
+}
+
 // Creates an LspCallback that waits for formatting changes to be computed. When they're done,
 // it applies them, but only if the doc hasn't changed.
 //
@@ -3774,7 +3780,7 @@ async fn make_format_callback(
     doc_version: i32,
     view_id: ViewId,
     format: impl Future<Output = Result<Transaction, FormatterError>> + Send + 'static,
-    write: Option<(Option<PathBuf>, bool)>,
+    write: Option<FormatWriteOptions>,
 ) -> anyhow::Result<job::Callback> {
     let format = format.await;
 
@@ -3785,12 +3791,13 @@ async fn make_format_callback(
 
         let scrolloff = editor.config().scrolloff;
         let doc = doc_mut!(editor, &doc_id);
+        let version_matches = doc.version() == doc_version;
 
         match format {
             Ok(format) => {
                 if !editor.tree.contains(view_id) {
                     log::info!("discarded formatting changes because the view closed");
-                } else if doc.version() == doc_version {
+                } else if version_matches {
                     let view = view_mut!(editor, view_id);
                     doc.apply(&format, view.id);
                     doc.append_changes_to_history(view);
@@ -3809,7 +3816,17 @@ async fn make_format_callback(
             }
         }
 
-        if let Some((path, force)) = write {
+        if let Some(FormatWriteOptions {
+            path,
+            force,
+            save_if_stale,
+        }) = write
+        {
+            // A newer edit has its own auto-save trigger. Avoid marking it saved
+            // before its matching formatter can run.
+            if !version_matches && !save_if_stale {
+                return;
+            }
             let id = doc.id();
             if let Err(err) = editor.save(id, path, force) {
                 editor.set_error(format!("Error saving: {}", err));

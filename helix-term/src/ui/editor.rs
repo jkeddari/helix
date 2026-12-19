@@ -1606,15 +1606,7 @@ impl Component for EditorView {
             }
             Event::FocusLost => {
                 if context.editor.config().auto_save.focus_lost {
-                    let options = commands::WriteAllOptions {
-                        force: false,
-                        write_scratch: false,
-                        auto_format: false,
-                        code_actions: false,
-                    };
-                    if let Err(e) = commands::typed::write_all_impl(context, options) {
-                        context.editor.set_error(format!("{}", e));
-                    }
+                    crate::handlers::auto_save::request_auto_save(context.editor, context.jobs);
                 }
                 self.terminal_focused = false;
                 EventResult::Consumed(None)

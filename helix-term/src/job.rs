@@ -11,6 +11,7 @@ use tokio::sync::mpsc::{channel, Receiver, Sender};
 
 pub type EditorCompositorCallback = Box<dyn FnOnce(&mut Editor, &mut Compositor) + Send>;
 pub type EditorCallback = Box<dyn FnOnce(&mut Editor) + Send>;
+pub type EditorJobsCallback = Box<dyn FnOnce(&mut Editor, &mut Jobs) + Send>;
 pub type EditorCallbackFollowup = Box<dyn FnOnce(&mut Editor) -> Option<Job> + Send>;
 
 runtime_local! {
@@ -33,9 +34,15 @@ pub fn dispatch_blocking(job: impl FnOnce(&mut Editor, &mut Compositor) + Send +
     send_blocking(jobs, Callback::EditorCompositor(Box::new(job)))
 }
 
+pub fn dispatch_blocking_with_jobs(job: impl FnOnce(&mut Editor, &mut Jobs) + Send + 'static) {
+    let jobs = JOB_QUEUE.wait();
+    send_blocking(jobs, Callback::EditorJobs(Box::new(job)))
+}
+
 pub enum Callback {
     EditorCompositor(EditorCompositorCallback),
     Editor(EditorCallback),
+    EditorJobs(EditorJobsCallback),
     Followup(EditorCallbackFollowup),
 }
 
@@ -102,7 +109,7 @@ impl Jobs {
     }
 
     pub fn handle_callback(
-        &self,
+        &mut self,
         editor: &mut Editor,
         compositor: &mut Compositor,
         call: anyhow::Result<Option<Callback>>,
@@ -116,6 +123,10 @@ impl Jobs {
                 }
                 Callback::Editor(call) => {
                     call(editor);
+                    None
+                }
+                Callback::EditorJobs(call) => {
+                    call(editor, self);
                     None
                 }
                 Callback::Followup(call) => call(editor),
@@ -165,6 +176,11 @@ impl Jobs {
                             }
                             Callback::Editor(call) => {
                                 call(editor);
+                                None
+                            }
+                            Callback::EditorJobs(call) => {
+                                call(editor, self);
+                                wait_futures.extend(std::mem::take(&mut self.wait_futures));
                                 None
                             }
                             Callback::Followup(call) => call(editor),

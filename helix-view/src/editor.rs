@@ -1040,6 +1040,9 @@ pub struct AutoSave {
     /// Auto save on focus lost. Defaults to false.
     #[serde(default)]
     pub focus_lost: bool,
+    /// Run the configured language formatter before an automatic save.
+    #[serde(default)]
+    pub auto_format: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
